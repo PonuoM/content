@@ -1,0 +1,32 @@
+# Dependencies / builds
+node_modules/
+frontend/dist/
+host/
+
+# Secrets — never commit
+backend/config.php
+backend/credentials/
+frontend/host-secrets.json
+client_secret_*.json
+content-tracker-*.json
+*.pem
+.env
+.env.*
+cookies.txt
+MCP SQL SERVER.md
+user_perms.txt
+
+# User data / media
+uploads/
+video รอตัด/
+
+# Local tooling
+.claude/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+
+# One-off scripts in the project root (contain DB credentials)
+/*.php
+/test_img.js
