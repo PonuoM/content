@@ -10,6 +10,7 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 switch ($method) {
     case 'GET':
+        $user = requireAuth();
         $testId = getParam('test_id');
         if (!$testId) {
             jsonError('กรุณาระบุ test_id');
@@ -33,6 +34,7 @@ switch ($method) {
         if (!$result) {
             jsonError('ไม่พบผลลัพธ์', 404);
         }
+        requireContentAccess($user, $result['content_id']);
 
         jsonSuccess($result);
         break;

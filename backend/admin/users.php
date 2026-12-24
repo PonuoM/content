@@ -15,6 +15,16 @@ $currentUser = requireRole('admin');
 
 $db = getDB();
 
+/** Replace the extra companies a user may switch to (their own company is always allowed). */
+function saveExtraCompanies(PDO $db, int $userId, array $ids): void {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    $db->prepare("DELETE FROM user_companies WHERE user_id = ?")->execute([$userId]);
+    $ins = $db->prepare("INSERT INTO user_companies (user_id, company_id)
+        SELECT u.id, c.id FROM users u JOIN companies c ON c.id = ? AND c.is_active = 1
+        WHERE u.id = ? AND (u.company_id IS NULL OR u.company_id <> c.id)");
+    foreach ($ids as $cid) $ins->execute([$cid, $userId]);
+}
+
 // Default permissions per role
 function getDefaultPermissions(string $role): array {
     switch ($role) {
@@ -42,8 +52,14 @@ switch ($method) {
         }
         $users = $stmt->fetchAll();
 
+        $extra = [];
+        foreach ($db->query("SELECT user_id, company_id FROM user_companies ORDER BY company_id") as $r) {
+            $extra[(int)$r['user_id']][] = (int)$r['company_id'];
+        }
+
         // Parse permissions JSON & add defaults
         foreach ($users as &$u) {
+            $u['extra_company_ids'] = $extra[(int)$u['id']] ?? [];
             $u['permissions'] = $u['permissions'] ? json_decode($u['permissions'], true) : null;
             $u['effective_permissions'] = $u['permissions'] ?? getDefaultPermissions($u['role']);
         }
@@ -86,7 +102,9 @@ switch ($method) {
             $defaultGmail = 'prima.thanu.s@gmail.com';
             $stmt = $db->prepare("INSERT INTO users (username, password_hash, display_name, role, permissions, company_id, gmail) VALUES (?, ?, ?, ?, ?, ?, ?)");
             $stmt->execute([$username, $hash, $displayName, $role, $permJson, $companyId, $defaultGmail]);
-            jsonSuccess(['id' => $db->lastInsertId()], 'สร้าง user สำเร็จ');
+            $newId = (int)$db->lastInsertId();
+            if (!empty($input['extra_company_ids'])) saveExtraCompanies($db, $newId, (array)$input['extra_company_ids']);
+            jsonSuccess(['id' => $newId], 'สร้าง user สำเร็จ');
         } catch (PDOException $e) {
             jsonError('DB Error: ' . $e->getMessage(), 500);
         }
@@ -138,13 +156,25 @@ switch ($method) {
             $params[] = (int)$input['company_id'];
         }
 
-        if (empty($sets)) {
+        $hasExtra = array_key_exists('extra_company_ids', $input);
+        if (empty($sets) && !$hasExtra) {
             jsonError('ไม่มีข้อมูลที่ต้องอัปเดต');
         }
 
-        $params[] = $userId;
-        $sql = "UPDATE users SET " . implode(', ', $sets) . " WHERE id = ?";
-        $db->prepare($sql)->execute($params);
+        $db->beginTransaction();
+        try {
+            if ($sets) {
+                $params[] = $userId;
+                $sql = "UPDATE users SET " . implode(', ', $sets) . " WHERE id = ?";
+                $db->prepare($sql)->execute($params);
+            }
+            // After the update above, so a move to another company is already in place
+            if ($hasExtra) saveExtraCompanies($db, (int)$userId, (array)$input['extra_company_ids']);
+            $db->commit();
+        } catch (Throwable $e) {
+            $db->rollBack();
+            jsonError('บันทึกไม่สำเร็จ: ' . $e->getMessage(), 500);
+        }
 
         jsonSuccess(null, 'อัปเดต user สำเร็จ');
         break;

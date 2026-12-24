@@ -78,6 +78,7 @@ switch ($method) {
         if (!$contentId) {
             jsonError('กรุณาระบุ content_id');
         }
+        requireContentAccess(requireAuth(), $contentId);
 
         $sql = "SELECT t.*, 
                 u.display_name as tester_name,
@@ -164,6 +165,7 @@ switch ($method) {
         if (!$contentId || !$pageId || ($testDays < 1 && $testHours < 1)) {
             jsonError('กรุณากรอกข้อมูลให้ครบ');
         }
+        requireContentAccess($user, $contentId);
 
         $db = getDB();
 

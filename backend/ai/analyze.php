@@ -18,6 +18,7 @@ $contentId = $input['content_id'] ?? null;
 if (!$contentId) {
     jsonError('กรุณาระบุ content_id');
 }
+requireContentAccess($user, $contentId);
 
 $db = getDB();
 

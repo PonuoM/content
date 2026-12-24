@@ -392,7 +392,7 @@ switch ($method) {
                 $thumbnailPath = saveCoverFromBase64($_POST['thumbnail_base64'] ?? null, uniqid('content_'));
             }
 
-            $companyId = $_POST['company_id'] ?? $user['company_id'] ?? null;
+            $companyId = getCompanyId() ?: ($user['company_id'] ?? null);
 
             // No local file_path — already safe on Drive → backup_status = 'synced'
             $stmt = $db->prepare("INSERT INTO contents
@@ -570,7 +570,7 @@ switch ($method) {
         // User requested to not append any numbering to autoName
 
         // Get company_id from user or from POST param
-        $companyId = $_POST['company_id'] ?? $user['company_id'] ?? null;
+        $companyId = getCompanyId() ?: ($user['company_id'] ?? null);
 
         // Insert to DB — backup_status = 'pending' by default
         $stmt = $db->prepare("INSERT INTO contents 

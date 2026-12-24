@@ -18,8 +18,9 @@ $companyId = getCompanyId();
 $sql = "SELECT id, display_name as name FROM users WHERE role IN ('creator', 'admin') AND is_active = 1";
 $params = [];
 if ($companyId) {
-    $sql .= " AND company_id = ?";
-    $params[] = $companyId;
+    // People of this company + those allowed to work in it
+    $sql .= " AND (company_id = ? OR id IN (SELECT user_id FROM user_companies WHERE company_id = ?))";
+    array_push($params, $companyId, $companyId);
 }
 $sql .= " ORDER BY display_name ASC";
 

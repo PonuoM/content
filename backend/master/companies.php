@@ -13,8 +13,10 @@ $db = getDB();
 
 switch ($method) {
     case 'GET':
-        requireAuth();
+        $user = requireAuth();
         $rows = $db->query("SELECT id, name, is_active, uses_plant_field, created_at FROM companies ORDER BY name")->fetchAll();
+        // Non-admins only get the companies they may switch to
+        $rows = array_values(array_filter($rows, fn($r) => canAccessCompany($user, $r['id'])));
         jsonSuccess($rows);
         break;
 

@@ -63,6 +63,9 @@ switch ($method) {
         // Get current session user
         $user = optionalAuth();
         if ($user) {
+            // Fresh from the DB: an admin may have changed the user's companies since sign-in
+            $user['company_ids'] = allowedCompanyIds($user);
+            if ($user['company_ids']) $user['company_id'] = $_SESSION['user']['company_id'] = $user['company_ids'][0];
             jsonSuccess($user);
         } else {
             jsonError('ไม่ได้เข้าสู่ระบบ', 401);
@@ -128,7 +131,8 @@ switch ($method) {
             setcookie(session_name(), session_id(), time() + (30 * 86400), '/', '', false, true);
         }
 
-        jsonSuccess($_SESSION['user'], 'เข้าสู่ระบบสำเร็จ');
+        // company_ids: companies this user may switch between (null = all, admin)
+        jsonSuccess($_SESSION['user'] + ['company_ids' => allowedCompanyIds($_SESSION['user'])], 'เข้าสู่ระบบสำเร็จ');
         break;
 
     default:

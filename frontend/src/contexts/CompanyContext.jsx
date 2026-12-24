@@ -19,15 +19,13 @@ export function CompanyProvider({ children }) {
     // below — otherwise pages think company data is ready when it isn't yet.
     setLoading(true)
 
-    // Non-admin users are locked to their own company
+    // Non-admin: AuthContext already made sure the stored company is one they may see
     if (user.role !== 'admin' && user.company_id) {
-      const cid = String(user.company_id)
-      setSelectedCompanyId(cid)
-      localStorage.setItem('selected_company_id', cid)
+      setSelectedCompanyId(localStorage.getItem('selected_company_id') || String(user.company_id))
     }
 
-    // Load full company list for everyone (needed to resolve selectedCompany's flags,
-    // e.g. uses_plant_field — non-admin just won't get a switcher UI for it)
+    // Admin gets every company, others only the ones they may switch to
+    // (also resolves selectedCompany's flags, e.g. uses_plant_field)
     fetch('/backend/master/companies.php', { credentials: 'include' })
       .then(res => res.json())
       .then(data => {

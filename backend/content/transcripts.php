@@ -126,11 +126,12 @@ if (isWorkerRequest()) {
 }
 
 // ───────────────────────── Users ─────────────────────────
-requireAuth();
+$user = requireAuth();
 if ($method !== 'GET') jsonError('Method not allowed', 405);
 
 $id = (int)getParam('content_id', 0);
 if (!$id) jsonError('กรุณาระบุผลงาน');
+requireContentAccess($user, $id);
 $s = $db->prepare("SELECT status, text, segments, model, audio_seconds, updated_at FROM content_transcripts WHERE content_id = ?");
 $s->execute([$id]);
 $row = $s->fetch();

@@ -13,6 +13,7 @@ switch ($method) {
         $user = requireAuth();
         $contentId = intval(getParam('content_id'));
         if (!$contentId) jsonError('Missing content_id');
+        requireContentAccess($user, $contentId);
 
         $db = getDB();
 
@@ -49,6 +50,7 @@ switch ($method) {
         $action = $input['action'] ?? 'download';
         if (!$contentId) jsonError('Missing content_id');
         if (!in_array($action, ['download', 'test'])) jsonError('Invalid action');
+        requireContentAccess($user, $contentId);
 
         $db = getDB();
         $stmt = $db->prepare("INSERT INTO download_logs (content_id, user_id, action) VALUES (?, ?, ?)");

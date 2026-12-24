@@ -37,7 +37,7 @@ export default function UsersPage() {
   const [users, setUsers] = useState([])
   const [showModal, setShowModal] = useState(false)
   const [editUser, setEditUser] = useState(null)
-  const [form, setForm] = useState({ username: '', password: '', display_name: '', role: 'creator', permissions: null, is_active: true })
+  const [form, setForm] = useState({ username: '', password: '', display_name: '', role: 'creator', permissions: null, is_active: true, extra_company_ids: [] })
   const [useCustomPerms, setUseCustomPerms] = useState(false)
   const [companies, setCompanies] = useState([])
   const api = useApi()
@@ -61,7 +61,7 @@ export default function UsersPage() {
 
   const openCreate = () => {
     setEditUser(null)
-    setForm({ username: '', password: '', display_name: '', role: 'creator', permissions: null, is_active: true })
+    setForm({ username: '', password: '', display_name: '', role: 'creator', permissions: null, is_active: true, extra_company_ids: [] })
     setUseCustomPerms(false)
     setShowModal(true)
   }
@@ -76,6 +76,7 @@ export default function UsersPage() {
       permissions: user.permissions,
       is_active: !!user.is_active,
       company_id: user.company_id ? String(user.company_id) : '',
+      extra_company_ids: user.extra_company_ids || [],
     })
     setUseCustomPerms(!!user.permissions)
     setShowModal(true)
@@ -104,10 +105,15 @@ export default function UsersPage() {
     }
   }
 
+  const toggleExtraCompany = (id) => {
+    setForm(p => ({ ...p, extra_company_ids: p.extra_company_ids.includes(id) ? p.extra_company_ids.filter(c => c !== id) : [...p.extra_company_ids, id] }))
+  }
+
   const handleSubmit = async () => {
     try {
       if (editUser) {
         const body = { id: editUser.id, display_name: form.display_name, role: form.role, permissions: useCustomPerms ? form.permissions : null, is_active: form.is_active }
+        if (form.role !== 'admin') body.extra_company_ids = form.extra_company_ids
         if (form.password) body.password = form.password
         const moving = form.company_id && form.company_id !== String(editUser.company_id ?? '')
         if (moving) {
@@ -118,7 +124,7 @@ export default function UsersPage() {
         await api.put('/admin/users.php', body)
       } else {
         if (!form.username || !form.password || !form.display_name) return alert('กรุณากรอกข้อมูลให้ครบ')
-        await api.post('/admin/users.php', { username: form.username, password: form.password, display_name: form.display_name, role: form.role, permissions: useCustomPerms ? form.permissions : null })
+        await api.post('/admin/users.php', { username: form.username, password: form.password, display_name: form.display_name, role: form.role, permissions: useCustomPerms ? form.permissions : null, extra_company_ids: form.role === 'admin' ? [] : form.extra_company_ids })
       }
       setShowModal(false)
       fetchUsers()
@@ -133,6 +139,10 @@ export default function UsersPage() {
       fetchUsers()
     } catch (e) { alert(e.message) }
   }
+
+  // The user's own company: always visible to them, so its box is ticked and locked
+  const ownCompanyId = editUser ? form.company_id : String(selectedCompany?.id ?? '')
+  const companyNames = ids => ids.map(id => companies.find(c => Number(c.id) === Number(id))?.name).filter(Boolean)
 
   const effectivePerms = useCustomPerms ? (form.permissions || []) : (defaultPerms[form.role] || [])
 
@@ -186,7 +196,12 @@ export default function UsersPage() {
                 </div>
               </td>
               <td>{roleLabels[user.role]}</td>
-              <td>{companies.find(c => String(c.id) === String(user.company_id))?.name || '—'}</td>
+              <td>
+                {companies.find(c => String(c.id) === String(user.company_id))?.name || '—'}
+                {user.role !== 'admin' && user.extra_company_ids?.length > 0 && (
+                  <div className="yt-who__sub">ดูได้อีก: {companyNames(user.extra_company_ids).join(', ')}</div>
+                )}
+              </td>
               <td className="text-secondary">
                 {user.permissions ? `กำหนดเอง (${user.permissions.length})` : `ค่าเริ่มต้น (${(user.effective_permissions || []).length})`}
               </td>
@@ -266,6 +281,32 @@ export default function UsersPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Companies this user may switch between */}
+          <div className="form-group">
+            <label className="form-label">บริษัทที่ดูได้</label>
+            {form.role === 'admin' ? (
+              <span className="form-hint">Admin ดูได้ทุกบริษัทอยู่แล้ว</span>
+            ) : (<>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.375rem', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
+                {companies.filter(c => Number(c.is_active) || String(c.id) === ownCompanyId).map(c => {
+                  const own = String(c.id) === ownCompanyId
+                  const on = own || form.extra_company_ids.includes(Number(c.id))
+                  return (
+                    <label key={c.id} style={{
+                      display: 'flex', alignItems: 'center', gap: '0.375rem',
+                      padding: '0.25rem 0.5rem', borderRadius: '6px', fontSize: '0.8rem', cursor: own ? 'default' : 'pointer',
+                      background: on ? 'var(--link-bg)' : 'transparent', color: on ? 'var(--link)' : 'var(--text-secondary)',
+                    }}>
+                      <input type="checkbox" checked={on} disabled={own} onChange={() => toggleExtraCompany(Number(c.id))} />
+                      {c.name}{own ? ' (ประจำ)' : ''}
+                    </label>
+                  )
+                })}
+              </div>
+              <span className="form-hint">ติ๊กมากกว่า 1 บริษัท แล้วผู้ใช้จะมีช่องสลับบริษัทมุมขวาบน</span>
+            </>)}
           </div>
 
           {/* Active */}

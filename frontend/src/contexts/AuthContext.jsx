@@ -10,7 +10,11 @@ const AuthContext = createContext(null)
 // and fire their fetches before an ancestor's effect runs).
 function syncCompanyIdToStorage(user) {
   if (user && user.role !== 'admin' && user.company_id) {
-    localStorage.setItem('selected_company_id', String(user.company_id))
+    // Keep the company they last switched to, as long as they may still see it
+    const allowed = (user.company_ids || [user.company_id]).map(String)
+    if (!allowed.includes(localStorage.getItem('selected_company_id'))) {
+      localStorage.setItem('selected_company_id', String(user.company_id))
+    }
   }
 }
 

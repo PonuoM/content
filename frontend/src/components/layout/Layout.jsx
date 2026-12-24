@@ -101,7 +101,7 @@ export default function Layout() {
               <span>สร้าง</span>
             </button>
           )}
-          {user?.role === 'admin' && companies.length > 1 && (
+          {companies.length > 1 && (
             <Select
               className="yt-company"
               value={selectedCompanyId || ''}

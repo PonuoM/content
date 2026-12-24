@@ -197,20 +197,8 @@ function requireRole(...$roles) {
     return $user;
 }
 
-// Company Helpers
-function getCompanyId() {
-    $id = getParam('company_id');
-    return $id !== null ? (int)$id : null;
-}
-
-// Master-data scope: non-admin users are locked to their own company (can't spoof ?company_id=)
-function getScopedCompanyId($user = null) {
-    $user = $user ?? getCurrentUser();
-    if ($user && $user['role'] !== 'admin' && !empty($user['company_id'])) {
-        return (int)$user['company_id'];
-    }
-    return getCompanyId();
-}
+// Company Helpers: getCompanyId(), getScopedCompanyId(), allowedCompanyIds(), requireContentAccess()
+require_once __DIR__ . '/lib/company_access.php';
 
 // Admin role, or a user granted the "manage_data" permission
 function requireManageData() {

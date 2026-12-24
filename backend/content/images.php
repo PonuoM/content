@@ -46,9 +46,10 @@ $method = $_SERVER['REQUEST_METHOD'];
 $db = getDB();
 
 if ($method === 'GET') {
-    requireAuth();
+    $user = requireAuth();
     $contentId = (int)getParam('content_id', 0);
     if (!$contentId) jsonError('กรุณาระบุผลงาน');
+    requireContentAccess($user, $contentId);
     $st = $db->prepare("SELECT * FROM content_images WHERE content_id = ? ORDER BY position, id");
     $st->execute([$contentId]);
     jsonSuccess(array_map('imageRowOut', $st->fetchAll()));

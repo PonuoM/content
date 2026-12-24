@@ -40,8 +40,9 @@ function canEdit(array $g, array $user): bool {
     return (int)$g['owner_id'] === (int)$user['id'] || $user['role'] === 'admin';
 }
 
-function addItems(PDO $db, int $galleryId, array $contentIds): int {
+function addItems(PDO $db, int $galleryId, array $contentIds, array $user): int {
     $ids = array_values(array_unique(array_filter(array_map('intval', $contentIds))));
+    foreach ($ids as $cid) requireContentAccess($user, $cid);
     if (!$ids) return 0;
     $s = $db->prepare("SELECT COALESCE(MAX(position), 0) FROM gallery_items WHERE gallery_id = ?");
     $s->execute([$galleryId]);
@@ -115,10 +116,11 @@ switch ($method) {
         if ($action === 'create') {
             $name = trim((string)($in['name'] ?? ''));
             if ($name === '' || mb_strlen($name) > 200) jsonError('กรุณาตั้งชื่อแกลเลอรี่ (ไม่เกิน 200 ตัวอักษร)');
+            foreach ((array)($in['content_ids'] ?? []) as $cid) requireContentAccess($user, $cid);   // before creating anything
             $db->prepare("INSERT INTO galleries (company_id, owner_id, name, description) VALUES (?, ?, ?, ?)")
                ->execute([$companyId ?: ($user['company_id'] ?? null), $user['id'], $name, trim((string)($in['description'] ?? '')) ?: null]);
             $gid = (int)$db->lastInsertId();
-            $added = addItems($db, $gid, (array)($in['content_ids'] ?? []));
+            $added = addItems($db, $gid, (array)($in['content_ids'] ?? []), $user);
             jsonSuccess(['id' => $gid, 'added' => $added], 'สร้างแกลเลอรี่แล้ว');
         }
 
@@ -127,7 +129,7 @@ switch ($method) {
         if (!canEdit($g, $user)) jsonError('แก้ไขได้เฉพาะเจ้าของแกลเลอรี่หรือแอดมิน', 403);
 
         if ($action === 'add') {
-            $n = addItems($db, (int)$g['id'], (array)($in['content_ids'] ?? []));
+            $n = addItems($db, (int)$g['id'], (array)($in['content_ids'] ?? []), $user);
             jsonSuccess(['added' => $n], "เพิ่มเข้าแกลเลอรี่แล้ว");
         }
         if ($action === 'remove') {
